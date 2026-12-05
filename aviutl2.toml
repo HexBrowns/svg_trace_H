@@ -7,22 +7,22 @@
 
 [project]
 id = "HexBrowns.svg_trace"
-name = "SVG_TRACE"
-version = "0.2.0"
+name = "SVG_TRACE_H"
+version = "0.3.0"
 
-[artifacts."svg_trace.mod2"]
-build = "cargo build --release -p svg-trace-mod2"
-source = "target/release/svg_trace.dll"
-destination = "Script/svg_trace/svg_trace.mod2"
+[artifacts."svg_trace_H.mod2"]
+build = "cargo build --release -p svg-trace-h-mod2"
+source = "target/release/svg_trace_h.dll"
+destination = "Script/svg_trace_H/svg_trace_H.mod2"
 
-[artifacts."SVG_TRACE.obj2"]
-source = "scripts/SVG_TRACE.obj2"
-destination = "Script/svg_trace/SVG_TRACE.obj2"
+[artifacts."SVG_TRACE_H.obj2"]
+source = "scripts/SVG_TRACE_H.obj2"
+destination = "Script/svg_trace_H/SVG_TRACE_H.obj2"
 
-[artifacts."svg_trace.aux2"]
-build = "cargo build --release -p svg-trace-aux2"
-source = "target/release/svg_trace_aux.dll"
-destination = "Plugin/svg_trace/svg_trace.aux2"
+[artifacts."svg_trace_H.aux2"]
+build = "cargo build --release -p svg-trace-h-aux2"
+source = "target/release/svg_trace_h_aux.dll"
+destination = "Plugin/svg_trace_H/svg_trace_H.aux2"
 
 [release]
 # インストール時のダイアログに、本体と依存クレートのライセンスを出す
@@ -33,4 +33,4 @@ package_information = "{name} v{version} by HexBrowns"
 [catalog]
 id = "HexBrowns.svg_trace"
 license_path = { type = "MIT", path = "./LICENSE" }
-download_repo = { owner = "HexBrowns", repo = "svg_trace" }
+download_repo = { owner = "HexBrowns", repo = "svg_trace_H" }

@@ -22,13 +22,18 @@ struct SvgTraceModule;
 
 impl aviutl2::module::ScriptModule for SvgTraceModule {
     fn new(_info: aviutl2::AviUtl2Info) -> AnyResult<Self> {
-        Ok(Self)
+        let init_t0 = std::time::Instant::now();
+        let this = Self;
+        // 初期化にかかった時間をログに 1 行出す（強化デバッグ。仕様 `AI/specifications/20261012_CurveEditor_H_キーフレーム速度_spec.md` の 7.0）
+        let new_ms = init_t0.elapsed().as_secs_f64() * 1000.0;
+        aviutl2::lprintln!(info, "svg_trace_H.mod2: 初期化 {new_ms:.1} ms（new {new_ms:.1} ms）");
+        Ok(this)
     }
 
     fn plugin_info(&self) -> aviutl2::module::ScriptModuleTable {
         aviutl2::module::ScriptModuleTable {
             information: format!(
-                "svg_trace.mod2 bitmap→SVG / v{} / HexBrowns",
+                "svg_trace_H.mod2 bitmap→SVG / v{} / HexBrowns",
                 env!("CARGO_PKG_VERSION")
             ),
             functions: Self::functions(),
@@ -175,7 +180,7 @@ impl SvgTraceModule {
     /// rasterize_svg(svg?) -> data_ptr, width, height
     ///
     /// 互換用。svg 省略時は直前のトレース結果（どのインスタンスかは問わない）を描く。
-    /// SVG_TRACE.obj2 v0.1.3 からは render_cached を使う
+    /// SVG_TRACE_H.obj2 v0.1.3 からは render_cached を使う
     #[direct]
     fn rasterize_svg(&self, params: &mut ScriptModuleCallHandle) {
         let svg: Arc<str> = match opt_str(params, 0) {
@@ -257,7 +262,7 @@ fn pixels_param<'a>(params: &mut ScriptModuleCallHandle) -> Option<(&'a [u8], u3
     Some((unsafe { std::slice::from_raw_parts(ptr as *const u8, len) }, w, h))
 }
 
-/// aux2（`svg_trace.aux2`）が、同じプロセスに読み込まれたこのモジュールから SVG を読む入口。
+/// aux2（`svg_trace_H.aux2`）が、同じプロセスに読み込まれたこのモジュールから SVG を読む入口。
 ///
 /// v0.1.4 までは、そのためにトレースのたびに `Plugin/svg_trace/latest_trace.svg` と `traces/{obj.id}.svg` を
 /// 書いていた（レイヤー入力で絵が動くと毎フレーム 2 本）。今はメモリの結果を写すだけで、ファイルを書かない。

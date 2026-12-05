@@ -1,15 +1,15 @@
 [package]
-name = "svg-trace-mod2"
+name = "svg-trace-h-mod2"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
 publish = false
-description = "svg_trace.mod2 - bitmap to SVG vectorizer core for AviUtl2"
+description = "svg_trace_H.mod2 - bitmap to SVG vectorizer core for AviUtl2"
 
 [lib]
-name = "svg_trace"
-crate-type = ["cdylib"]
+name = "svg_trace_h"
+crate-type = ["cdylib", "rlib"]  # rlib は tests/ の偽の本体のテストから呼ぶため
 
 [dependencies]
 aviutl2 = "0.47"

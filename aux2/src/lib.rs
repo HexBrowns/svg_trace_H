@@ -14,11 +14,41 @@ static EDIT_HANDLE: aviutl2::generic::GlobalEditHandle = aviutl2::generic::Globa
 /// 書かれたファイルは別のオブジェクトのものでありうる）
 static SESSION_START: OnceLock<SystemTime> = OnceLock::new();
 
+/// 初期化にかかった時間をログに 1 行出す（強化デバッグ。仕様 `AI/specifications/20261012_CurveEditor_H_キーフレーム速度_spec.md` の 7.0）。
+/// `register` の始めに作り、`register` を抜けるとき（途中の `return` も含む）に new と register の時間を出す
+struct InitTimeLog {
+    new_time: std::time::Duration,
+    register_start: std::time::Instant,
+}
+
+impl InitTimeLog {
+    fn start(new_time: std::time::Duration) -> Self {
+        Self { new_time, register_start: std::time::Instant::now() }
+    }
+}
+
+impl Drop for InitTimeLog {
+    fn drop(&mut self) {
+        let register = self.register_start.elapsed();
+        let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
+        aviutl2::tracing::info!(
+            "svg_trace_H.aux2: 初期化 {:.1} ms（new {:.1} ms・register {:.1} ms）",
+            ms(self.new_time + register),
+            ms(self.new_time),
+            ms(register)
+        );
+    }
+}
+
 #[aviutl2::plugin(GenericPlugin)]
-struct SvgTraceAux2;
+struct SvgTraceAux2 {
+    /// `new` にかかった時間（初期化の時間をログに出すため。`InitTimeLog`）
+    init_new_time: std::time::Duration,
+}
 
 impl aviutl2::generic::GenericPlugin for SvgTraceAux2 {
     fn new(_info: aviutl2::AviUtl2Info) -> aviutl2::AnyResult<Self> {
+        let init_t0 = std::time::Instant::now();
         aviutl2::tracing_subscriber::fmt()
             .with_max_level(if cfg!(debug_assertions) {
                 tracing::Level::DEBUG
@@ -31,25 +61,27 @@ impl aviutl2::generic::GenericPlugin for SvgTraceAux2 {
         let _ = SESSION_START.set(SystemTime::now());
         cleanup_old_handoff_files();
         let _ = write_export_root_sidecar(&fallback_export_dir());
-        Ok(Self)
+        Ok(Self { init_new_time: init_t0.elapsed() })
     }
 
     fn plugin_info(&self) -> aviutl2::generic::GenericPluginTable {
         aviutl2::generic::GenericPluginTable {
-            name: "svg_trace.aux2".to_string(),
+            name: "svg_trace_H.aux2".to_string(),
             information: format!(
-                "SVG_TRACE helper (SVG_H handoff) / v{} / HexBrowns",
+                "SVG_TRACE_H helper (SVG_H handoff) / v{} / HexBrowns",
                 env!("CARGO_PKG_VERSION")
             ),
         }
     }
 
     fn register(&mut self, registry: &mut aviutl2::generic::HostAppHandle) {
+        // 抜けるときに初期化の時間をログに出す（`InitTimeLog`）
+        let _init_time = InitTimeLog::start(self.init_new_time);
         EDIT_HANDLE.init(registry.create_edit_handle());
-        registry.register_object_menu("SVG_TRACE\\SVG_Hへ送る", || {
+        registry.register_object_menu("SVG_TRACE_H\\SVG_Hへ送る", || {
             report_menu_result("SVG_Hへ送る", send_to_svg_h());
         });
-        registry.register_export_menu("SVG_TRACE\\最新SVGを確認書き出し", || {
+        registry.register_export_menu("SVG_TRACE_H\\最新SVGを確認書き出し", || {
             report_menu_result("最新SVGを確認書き出し", confirm_latest_export());
         });
     }
@@ -66,14 +98,14 @@ impl aviutl2::generic::GenericPlugin for SvgTraceAux2 {
 fn fallback_export_dir() -> PathBuf {
     aviutl2::config::app_data_path()
         .join("Plugin")
-        .join("svg_trace")
+        .join("svg_trace_H")
         .join("export")
 }
 
 fn export_root_sidecar_path() -> PathBuf {
     aviutl2::config::app_data_path()
         .join("Plugin")
-        .join("svg_trace")
+        .join("svg_trace_H")
         .join("export_root.txt")
 }
 
@@ -82,7 +114,7 @@ fn export_root_sidecar_path() -> PathBuf {
 fn handoff_svg_path() -> PathBuf {
     aviutl2::config::app_data_path()
         .join("Plugin")
-        .join("svg_trace")
+        .join("svg_trace_H")
         .join("latest_trace.svg")
 }
 
@@ -91,7 +123,7 @@ fn handoff_svg_path() -> PathBuf {
 fn instance_svg_dir() -> PathBuf {
     aviutl2::config::app_data_path()
         .join("Plugin")
-        .join("svg_trace")
+        .join("svg_trace_H")
         .join("traces")
 }
 
@@ -122,7 +154,7 @@ fn latest_svg_source(session_start: SystemTime) -> Option<PathBuf> {
 fn cleanup_old_handoff_files() {
     let removed = cleanup_handoff_files_in(&instance_svg_dir(), &handoff_svg_path());
     if removed > 0 {
-        tracing::info!("svg_trace: 前の起動の受け渡しファイルを {removed} 個片付けた");
+        tracing::info!("svg_trace_H: 前の起動の受け渡しファイルを {removed} 個片付けた");
     }
 }
 
@@ -167,7 +199,7 @@ unsafe extern "system" {
 type CopySvgFn = unsafe extern "C" fn(i32, i64, *mut u8, usize) -> i64;
 
 /// 本体が読み込んだスクリプトモジュールのファイル名
-const MOD2_NAME: &str = "svg_trace.mod2";
+const MOD2_NAME: &str = "svg_trace_H.mod2";
 
 /// mod2 から読んだ SVG
 #[derive(Debug, PartialEq, Eq)]
@@ -188,7 +220,7 @@ fn read_svg_from_module(module_name: &str, selector: i32, object_id: i64) -> Mod
     let mut module: *mut c_void = std::ptr::null_mut();
     // 参照を 1 つ増やして取る（読んでいる間に外れないように）。最後に FreeLibrary で戻す
     if unsafe { GetModuleHandleExW(0, wide.as_ptr(), &mut module) } == 0 || module.is_null() {
-        return ModuleSvg::Unavailable("svg_trace.mod2 が読み込まれていない");
+        return ModuleSvg::Unavailable("svg_trace_H.mod2 が読み込まれていない");
     }
     struct Release(*mut c_void);
     impl Drop for Release {
@@ -199,7 +231,7 @@ fn read_svg_from_module(module_name: &str, selector: i32, object_id: i64) -> Mod
     let _release = Release(module);
     let proc = unsafe { GetProcAddress(module, c"svg_trace_copy_svg_v1".as_ptr().cast()) };
     if proc.is_null() {
-        return ModuleSvg::Unavailable("svg_trace.mod2 が v0.1.4 以前");
+        return ModuleSvg::Unavailable("svg_trace_H.mod2 が v0.1.4 以前");
     }
     let copy: CopySvgFn = unsafe { std::mem::transmute::<*mut c_void, CopySvgFn>(proc) };
     // 長さを聞いてから写す。間にトレースし直されて長さが変われば聞き直す
@@ -250,7 +282,7 @@ fn show_message(text: &str) {
         std::ptr::null_mut()
     };
     let text: Vec<u16> = wrap_for_message(text, MESSAGE_LINE_CHARS).encode_utf16().chain(std::iter::once(0)).collect();
-    let caption: Vec<u16> = "SVG_TRACE".encode_utf16().chain(std::iter::once(0)).collect();
+    let caption: Vec<u16> = "SVG_TRACE_H".encode_utf16().chain(std::iter::once(0)).collect();
     unsafe { MessageBoxW(owner, text.as_ptr(), caption.as_ptr(), MB_ICONWARNING) };
 }
 
@@ -287,7 +319,7 @@ mod wrap_tests {
 
     #[test]
     fn long_japanese_is_wrapped() {
-        let s = "レイヤー9 の開始フレーム 1005（0 始まり）のオブジェクト（ID 19） のトレース結果がありません（SVG_TRACE でないか、AviUtl2 を起動してからまだ描いていない）。SVG_TRACE のオブジェクトを、プレビューに表示してから送ってください";
+        let s = "レイヤー9 の開始フレーム 1005（0 始まり）のオブジェクト（ID 19） のトレース結果がありません（SVG_TRACE_H でないか、AviUtl2 を起動してからまだ描いていない）。SVG_TRACE_H のオブジェクトを、プレビューに表示してから送ってください";
         let w = wrap_for_message(s, 30);
         assert!(w.lines().all(|l| l.chars().count() <= 45), "{w}");
         assert_eq!(w.replace('\n', ""), s, "折り返し以外の文字は変えない");
@@ -320,7 +352,7 @@ fn write_export_root_sidecar(dir: &Path) -> aviutl2::AnyResult<()> {
     }
     std::fs::write(&sidecar, text.as_bytes())
         .with_context(|| format!("Failed to write {}", sidecar.display()))?;
-    tracing::info!("svg_trace export root → {}", dir.display());
+    tracing::info!("svg_trace_H export root → {}", dir.display());
     Ok(())
 }
 
@@ -347,13 +379,13 @@ fn confirm_latest_export() -> aviutl2::AnyResult<Result<String, String>> {
         let svg = match read_svg_from_module(MOD2_NAME, 1, 0) {
             ModuleSvg::Found(svg) => svg,
             ModuleSvg::NotFound => {
-                return Ok(Err("書き出す SVG がありません。先に SVG_TRACE でトレースしてください".into()));
+                return Ok(Err("書き出す SVG がありません。先に SVG_TRACE_H でトレースしてください".into()));
             }
             ModuleSvg::Unavailable(why) => match latest_svg_source(session_start) {
                 Some(src) => std::fs::read_to_string(&src).with_context(|| format!("read {}", src.display()))?,
                 None => {
                     return Ok(Err(format!(
-                        "書き出す SVG がありません（{why}）。先に SVG_TRACE でトレースしてください"
+                        "書き出す SVG がありません（{why}）。先に SVG_TRACE_H でトレースしてください"
                     )));
                 }
             },
@@ -428,7 +460,7 @@ fn send_to_svg_h() -> aviutl2::AnyResult<Result<String, String>> {
 
         let Some(target) = menu_target_object(edit) else {
             return Ok(Err(
-                "送るオブジェクトが分かりません。タイムラインの SVG_TRACE のオブジェクトを右クリックして選んでから使ってください"
+                "送るオブジェクトが分かりません。タイムラインの SVG_TRACE_H のオブジェクトを右クリックして選んでから使ってください"
                     .into(),
             ));
         };
@@ -436,14 +468,14 @@ fn send_to_svg_h() -> aviutl2::AnyResult<Result<String, String>> {
         let what = describe_object(edit, target, object_id);
         let missing = |why: &str| {
             format!(
-                "{what} のトレース結果がありません（{why}）。SVG_TRACE のオブジェクトを、プレビューに表示してから送ってください"
+                "{what} のトレース結果がありません（{why}）。SVG_TRACE_H のオブジェクトを、プレビューに表示してから送ってください"
             )
         };
         let (svg, src) = match read_svg_from_module(MOD2_NAME, 0, object_id) {
-            ModuleSvg::Found(svg) => (svg, "svg_trace.mod2".to_string()),
+            ModuleSvg::Found(svg) => (svg, "svg_trace_H.mod2".to_string()),
             ModuleSvg::NotFound => {
                 return Ok(Err(missing(
-                    "SVG_TRACE でないか、AviUtl2 を起動してからまだ表示していないか、トレースに失敗している",
+                    "SVG_TRACE_H でないか、AviUtl2 を起動してからまだ表示していないか、トレースに失敗している",
                 )));
             }
             // 古い mod2 と組んだとき: その mod2 が書いたファイルを読む
@@ -592,8 +624,8 @@ mod tests {
     #[test]
     fn module_not_loaded_is_reported() {
         assert_eq!(
-            read_svg_from_module("svg_trace_not_loaded.mod2", 0, 1),
-            ModuleSvg::Unavailable("svg_trace.mod2 が読み込まれていない")
+            read_svg_from_module("svg_trace_H_not_loaded.mod2", 0, 1),
+            ModuleSvg::Unavailable("svg_trace_H.mod2 が読み込まれていない")
         );
     }
 
@@ -602,9 +634,9 @@ mod tests {
         fn LoadLibraryW(name: *const u16) -> *mut c_void;
     }
 
-    /// ビルドした mod2 を `svg_trace.mod2` という名前で読み込み、名前で見つけて入口を呼べること
+    /// ビルドした mod2 を `svg_trace_H.mod2` という名前で読み込み、名前で見つけて入口を呼べること
     /// （本体と同じく `.mod2` の拡張子で読み込む）。ビルド後に走らせる:
-    ///   cargo build --release -p svg-trace-mod2 && cargo test --release -p svg-trace-aux2 -- --ignored
+    ///   cargo build --release -p svg-trace-h-mod2 && cargo test --release -p svg-trace-h-aux2 -- --ignored
     #[test]
     #[ignore]
     fn finds_built_mod2_by_file_name() {
@@ -612,10 +644,10 @@ mod tests {
             .join("..")
             .join("target")
             .join("release")
-            .join("svg_trace.dll");
+            .join("svg_trace_h.dll");
         assert!(dll.is_file(), "先に mod2 をビルドする: {}", dll.display());
         let dir = temp_dir("load_mod2");
-        let module = dir.join("svg_trace.mod2");
+        let module = dir.join("svg_trace_H.mod2");
         std::fs::copy(&dll, &module).unwrap();
         let wide: Vec<u16> = module
             .as_os_str()

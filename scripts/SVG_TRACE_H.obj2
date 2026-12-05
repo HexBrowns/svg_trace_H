@@ -1,5 +1,5 @@
 --label:HexScript
---information:SVG_TRACE@ビットマップベクター化 v0.2.0 by HexBrowns
+--information:SVG_TRACE_H@ビットマップベクター化 v0.3.0 by HexBrowns
 --object
 
 --group:入力の設定
@@ -45,13 +45,13 @@ local function warn_once(cause, msg)
     return
   end
   seen[k] = "1"
-  print("@warn", "[SVG_TRACE] " .. msg)
+  print("@warn", "[SVG_TRACE_H] " .. msg)
 end
 
 local function load_module()
-  local ok, m = pcall(obj.module, "svg_trace@svg_trace")
+  local ok, m = pcall(obj.module, "svg_trace_H@svg_trace_H")
   if ok and m then return m end
-  ok, m = pcall(obj.module, "svg_trace")
+  ok, m = pcall(obj.module, "svg_trace_H")
   if ok and m then return m end
   return nil
 end
@@ -87,7 +87,7 @@ end
 -- 戻り値: 成功なら true と関数の戻り値、失敗なら false とエラー文
 local function try_call(fn, ...)
   if not fn then
-    return false, "svg_trace.mod2 にこの関数が無い（Script\\svg_trace\\svg_trace.mod2 が古い）"
+    return false, "svg_trace_H.mod2 にこの関数が無い（Script\\svg_trace_H\\svg_trace_H.mod2 が古い）"
   end
   return pcall(fn, ...)
 end
@@ -111,7 +111,7 @@ end
 
 -- キャッシュは mod2 がインスタンス（obj.id）ごとに持つ（v0.1.3）。
 -- v0.1.2 までは Lua 側でキーだけを持ち、当たったときに mod2 の「直前の結果」を描いていたので、
--- SVG_TRACE を 2 つ置くと互いの結果が入れ替わりえた
+-- SVG_TRACE_H を 2 つ置くと互いの結果が入れ替わりえた
 local oid = tostring(obj.id or obj.layer or 0)
 local mod_render_cached
 
@@ -148,7 +148,7 @@ end
 
 local mod = load_module()
 if not mod then
-  warn_once("module", "svg_trace.mod2 を読み込めない（Script\\svg_trace\\svg_trace.mod2 があるか確かめてください）")
+  warn_once("module", "svg_trace_H.mod2 を読み込めない（Script\\svg_trace_H\\svg_trace_H.mod2 があるか確かめてください）")
   obj.load("text", "")
   return
 end
@@ -162,7 +162,7 @@ if source == 1 then
   local layer_no = resolve_layer()
   if layer_no <= 0 or layer_no == obj.layer then
     warn_once("layer_self:" .. tostring(layer_no),
-      "読み込むレイヤー（" .. tostring(layer_no) .. "）が SVG_TRACE 自身か 0 以下。レイヤー位置とレイヤーを見直してください")
+      "読み込むレイヤー（" .. tostring(layer_no) .. "）が SVG_TRACE_H 自身か 0 以下。レイヤー位置とレイヤーを見直してください")
     obj.load("text", "")
     return
   end

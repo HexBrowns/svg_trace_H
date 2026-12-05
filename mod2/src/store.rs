@@ -1,7 +1,7 @@
 //! トレース結果のインスタンスごとのキャッシュと、書き出し。
 //!
 //! v0.1.2 まではモジュール全体で 1 つの `last_svg` を持ち、キャッシュに当たったときに
-//! それを描いていた。SVG_TRACE を 2 つ以上置くと、後からトレースした方の結果が
+//! それを描いていた。SVG_TRACE_H を 2 つ以上置くと、後からトレースした方の結果が
 //! もう片方にも描かれうる。v0.1.3 から、インスタンス（Lua の `obj.id`）ごとに
 //! スロットを持ち、入力のキー（入力元・パラメータ・大きさ）が一致したときだけ当てる。
 //!
@@ -48,7 +48,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime};
 
-/// スロットの数の上限。同時に見えている SVG_TRACE がこれを超えると、毎フレーム入れ替わってトレースし直す
+/// スロットの数の上限。同時に見えている SVG_TRACE_H がこれを超えると、毎フレーム入れ替わってトレースし直す
 pub const MAX_SLOTS: usize = 32;
 
 /// 描いた画素・SVG・読んだ画像を合わせたバイト数の上限（256 MB。FHD の描いた画素なら 30 枚ほど）
@@ -390,7 +390,7 @@ impl TraceStore {
                 self.warn_once(
                     "slots",
                     format!(
-                        "SVG_TRACE: 同時に描いている SVG_TRACE が {MAX_SLOTS} 個を超えたため、キャッシュから外れたものを毎回トレースし直している（重くなる）。同時に見える数を減らしてください"
+                        "SVG_TRACE_H: 同時に描いている SVG_TRACE_H が {MAX_SLOTS} 個を超えたため、キャッシュから外れたものを毎回トレースし直している（重くなる）。同時に見える数を減らしてください"
                     ),
                 );
             }
@@ -423,7 +423,7 @@ impl TraceStore {
         self.warn_once(
             "bytes",
             format!(
-                "SVG_TRACE: トレース結果のキャッシュが上限（{} MB）を超えたため、毎回描き直している（重くなる）。同時に見える SVG_TRACE を減らすか、小さい画像にしてください",
+                "SVG_TRACE_H: トレース結果のキャッシュが上限（{} MB）を超えたため、毎回描き直している（重くなる）。同時に見える SVG_TRACE_H を減らすか、小さい画像にしてください",
                 MAX_BYTES >> 20
             ),
         );
@@ -755,7 +755,7 @@ impl SharedStore {
                     let msg = format!("{e:#}");
                     self.with(|s| {
                         s.forget_written(&w.path);
-                        s.warn_once("export", format!("SVG_TRACE: 自動書き出しに失敗した: {msg}"));
+                        s.warn_once("export", format!("SVG_TRACE_H: 自動書き出しに失敗した: {msg}"));
                     });
                     outcome.errors.push(msg);
                 }
@@ -1288,7 +1288,7 @@ mod tests {
         }
         let mut traces = 0;
         let frame_of = |pixels: &[u8], traces: &mut i32| {
-            // SVG_TRACE.obj2 v0.2.0 のキー: レイヤー番号と画素の中身
+            // SVG_TRACE_H.obj2 v0.2.0 のキー: レイヤー番号と画素の中身
             let key = format!("layer:2:{}|0|8", content_key(pixels, w, h));
             let now = Instant::now();
             if store.render_cached("1", &key, now).hit().is_some() {

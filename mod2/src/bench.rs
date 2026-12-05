@@ -225,7 +225,7 @@ fn bench_layer_static_300_frames() {
         let t0 = Instant::now();
         for _frame in 0..300 {
             let tf = Instant::now();
-            // SVG_TRACE.obj2 v0.2.0: "layer:{n}:{content_key}|..."
+            // SVG_TRACE_H.obj2 v0.2.0: "layer:{n}:{content_key}|..."
             let key = format!("layer:2:{}|1|8", content_key(&pixels, w, h));
             if store.render_cached("1", &key, Instant::now()).hit().is_none() {
                 let c = TraceConfig {

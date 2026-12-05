@@ -1098,16 +1098,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "svg-trace-aux2"
-version = "0.2.0"
+name = "svg-trace-h-aux2"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "aviutl2",
 ]
 
 [[package]]
-name = "svg-trace-mod2"
-version = "0.2.0"
+name = "svg-trace-h-mod2"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "aviutl2",

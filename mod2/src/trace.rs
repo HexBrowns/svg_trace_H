@@ -129,11 +129,11 @@ pub struct ExportMeta {
     pub frame: Option<i32>,
 }
 
-/// 未保存時のフォールバック: Plugin/svg_trace/export
+/// 未保存時のフォールバック: Plugin/svg_trace_H/export
 pub fn fallback_export_dir() -> PathBuf {
     aviutl2::config::app_data_path()
         .join("Plugin")
-        .join("svg_trace")
+        .join("svg_trace_H")
         .join("export")
 }
 
@@ -141,7 +141,7 @@ pub fn fallback_export_dir() -> PathBuf {
 pub fn export_root_sidecar_path() -> PathBuf {
     aviutl2::config::app_data_path()
         .join("Plugin")
-        .join("svg_trace")
+        .join("svg_trace_H")
         .join("export_root.txt")
 }
 
@@ -170,7 +170,7 @@ pub fn write_export_root_sidecar(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// サイドカー優先。無ければ Plugin/svg_trace/export
+/// サイドカー優先。無ければ Plugin/svg_trace_H/export
 pub fn export_dir() -> PathBuf {
     let sidecar = export_root_sidecar_path();
     if let Ok(raw) = std::fs::read_to_string(&sidecar) {
@@ -477,7 +477,7 @@ pub fn vectorize_image(img: &RgbaImage, cfg: &TraceConfig) -> Result<TraceResult
 
 /// レイヤー入力の画素の中身を表すキー（大きさと xxh3 の 128 bit）。
 ///
-/// SVG_TRACE.obj2 v0.1.3 まではキャッシュのキーにフレーム番号を入れていたので、下のレイヤーが静止画でも
+/// SVG_TRACE_H.obj2 v0.1.3 まではキャッシュのキーにフレーム番号を入れていたので、下のレイヤーが静止画でも
 /// 毎フレームトレースし直し、同じフレームで下のレイヤーを編集しても描き直さなかった。中身で引けば両方が直る
 pub fn content_key(pixels: &[u8], width: u32, height: u32) -> String {
     let len = (width as usize)
@@ -547,12 +547,20 @@ pub fn load_image_file(path: &Path) -> Result<RgbaImage> {
     Ok(img.into_rgba8())
 }
 
+/// 描く画像の 1 辺の上限（本体の最大の画像の大きさ。`obj.getinfo("image_max")`）
+pub const MAX_RASTER_SIDE: u32 = 16384;
+
 pub fn rasterize_svg(svg: &str) -> Result<(Vec<u8>, u32, u32)> {
     let opt = resvg::usvg::Options::default();
     let tree = resvg::usvg::Tree::from_str(svg, &opt).map_err(|e| anyhow!("usvg: {e}"))?;
     let size = tree.size();
     let w = size.width().ceil().max(1.0) as u32;
     let h = size.height().ceil().max(1.0) as u32;
+    // 本体が受け取れる画像の大きさ（1 辺 16384）を超えるものは描かない。100000 x 100000 の SVG を渡すと
+    // 40 GB を確保しに行って止まった（偽の本体のテスト。issues/20261013_rasterize_huge_svg_hangs.md）
+    if w > MAX_RASTER_SIDE || h > MAX_RASTER_SIDE {
+        return Err(anyhow!("SVG が大きすぎる（{w}x{h}。1 辺 {MAX_RASTER_SIDE} まで）"));
+    }
     let mut pixmap =
         resvg::tiny_skia::Pixmap::new(w, h).ok_or_else(|| anyhow!("pixmap {w}x{h}"))?;
     resvg::render(

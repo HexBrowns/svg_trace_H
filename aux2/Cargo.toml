@@ -1,15 +1,15 @@
 [package]
-name = "svg-trace-aux2"
+name = "svg-trace-h-aux2"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
 publish = false
-description = "svg_trace.aux2 - Generic plugin: send traced SVG to SVG_H"
+description = "svg_trace_H.aux2 - Generic plugin: send traced SVG to SVG_H"
 
 [lib]
-name = "svg_trace_aux"
-crate-type = ["cdylib"]
+name = "svg_trace_h_aux"
+crate-type = ["cdylib", "rlib"]  # rlib は tests/ の偽の本体のテストから呼ぶため
 
 [dependencies]
 aviutl2 = "0.47"
